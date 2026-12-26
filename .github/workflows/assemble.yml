@@ -65,7 +65,7 @@ jobs:
         run: python -m pip install --quiet pillow
       - name: Compose frames with caption overlay
         run: |
-          mkdir -p final out
+          mkdir -p final out qa
           python stapler/compose_frames.py --src raw --out final --quality "${{ inputs.quality }}" \
             --script stapler/cloud/script.json --timing stapler/cloud/timing.json
       - name: Encode master + poster
@@ -86,41 +86,89 @@ jobs:
             "out/$NAME.mp4"
           printf -v PF "frame_%05d.jpg" "$POSTER_FRAME"
           cp "final/$PF" "out/$NAME-poster.jpg"
-          ffprobe -v error -show_entries format=duration,size,bit_rate:stream=index,codec_type,codec_name,profile,width,height,r_frame_rate,pix_fmt,nb_frames,sample_rate,channels,bit_rate -of json "out/$NAME.mp4" > out/ffprobe.json
-          cat out/ffprobe.json
+          ffprobe -v error -show_entries format=duration,size,bit_rate:stream=index,codec_type,codec_name,profile,width,height,r_frame_rate,pix_fmt,nb_frames,sample_rate,channels,bit_rate -of json "out/$NAME.mp4" > qa/ffprobe.json
+          cat qa/ffprobe.json
           ls -la out
-      - name: Sampling QA (mean luminance / saturation every 1.5 s)
+      - name: Sampling QA + contact sheets + keyframes
         run: |
           set -euo pipefail
           python - <<'PY'
-          import json, subprocess, io
-          from PIL import Image
+          import json, subprocess, io, os
+          from PIL import Image, ImageDraw
           import statistics
           name = "why-staplers-have-two-settings"
+          cuts = [(0,"0A"),(108,"0B"),(207,"1A"),(282,"1B"),(363,"2A"),(450,"2B"),(540,"3A"),(624,"3B"),
+                  (726,"4A"),(825,"4B"),(933,"5A"),(1026,"5B"),(1131,"6A"),(1230,"6B")]
+          def shot_of(f):
+              s = cuts[0][1]
+              for a, n in cuts:
+                  if f >= a: s = n
+              return s
           rows = []
           for f in range(0, 1350, 45):
               t = f / 30.0
               png = subprocess.run(["ffmpeg", "-v", "error", "-ss", "%.3f" % t, "-i", "out/%s.mp4" % name,
                                     "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True).stdout
               im = Image.open(io.BytesIO(png)).convert("RGB").resize((270, 480))
-              px = list(im.getdata())
+              px = list(im.get_flattened_data()) if hasattr(im, "get_flattened_data") else list(im.getdata())
               lum = [(0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0 for r, g, b in px]
               mean = sum(lum) / len(lum)
               near_black = sum(1 for v in lum if v < 0.04) / len(lum)
               near_white = sum(1 for v in lum if v > 0.96) / len(lum)
               sat = [(max(p) - min(p)) / max(1, max(p)) for p in px]
-              rows.append({"t": round(t, 2), "mean": round(mean, 3), "sat": round(sum(sat) / len(sat), 3),
+              rows.append({"t": round(t, 2), "frame": f, "shot": shot_of(f), "mean": round(mean, 3), "sat": round(sum(sat) / len(sat), 3),
                            "near_black": round(near_black, 3), "near_white": round(near_white, 3)})
-          print("t      mean   sat    blk    wht")
+          print("t      mean   sat    blk    wht   shot")
           for r in rows:
-              print("%5.1f  %.3f  %.3f  %.3f  %.3f" % (r["t"], r["mean"], r["sat"], r["near_black"], r["near_white"]))
+              print("%5.1f  %.3f  %.3f  %.3f  %.3f  %s" % (r["t"], r["mean"], r["sat"], r["near_black"], r["near_white"], r["shot"]))
           print("overall mean=%.3f sat=%.3f" % (statistics.mean(r["mean"] for r in rows), statistics.mean(r["sat"] for r in rows)))
-          json.dump(rows, open("out/qa_samples.json", "w"), indent=1)
+          json.dump(rows, open("qa/qa_samples.json", "w"), indent=1)
+          # contact sheet: 16 representative composed frames, 4 x 4
+          frames = [54, 105, 160, 244, 322, 406, 495, 582, 675, 775, 879, 979, 1078, 1124, 1180, 1290]
+          tiles = []
+          for f in frames:
+              im = Image.open("final/frame_%05d.jpg" % f).convert("RGB").resize((270, 480), Image.LANCZOS)
+              d = ImageDraw.Draw(im); d.rectangle([0, 0, 96, 13], fill=(0, 0, 0))
+              d.text((3, 1), "f%04d %s" % (f, shot_of(f)), fill=(255, 255, 0))
+              tiles.append(im)
+          sheet = Image.new("RGB", (4 * 272, 4 * 482), (15, 15, 15))
+          for i, im in enumerate(tiles):
+              sheet.paste(im, ((i % 4) * 272, (i // 4) * 482))
+          sheet.save("qa/contact_sheet.jpg", quality=88)
+          # keyframes 2 x 2 at 540 x 960
+          key = [54, 322, 582, 1290]
+          ks = Image.new("RGB", (1080, 1920), (15, 15, 15))
+          for i, f in enumerate(key):
+              im = Image.open("final/frame_%05d.jpg" % f).convert("RGB").resize((540, 960), Image.LANCZOS)
+              ks.paste(im, ((i % 2) * 540, (i // 2) * 960))
+          ks.save("qa/keyframes.jpg", quality=90)
+          # a few 100% crops of the hero details
+          def crop(f, box, path, scale=1):
+              im = Image.open("final/frame_%05d.jpg" % f).convert("RGB")
+              w, h = im.size
+              c = im.crop((int(box[0] * w), int(box[1] * h), int(box[2] * w), int(box[3] * h)))
+              if scale != 1: c = c.resize((c.width * scale, c.height * scale), Image.LANCZOS)
+              c.save(path, quality=93)
+          crop(582, (0.18, 0.28, 0.82, 0.66), "qa/crop_3A.jpg")
+          crop(1180, (0.22, 0.06, 0.78, 0.36), "qa/crop_6A_top.jpg")
+          crop(1180, (0.22, 0.56, 0.78, 0.86), "qa/crop_6A_bot.jpg")
+          crop(1290, (0.08, 0.36, 0.78, 0.60), "qa/crop_6B.jpg")
+          crop(322, (0.10, 0.30, 0.90, 0.62), "qa/crop_1B.jpg")
+          for p in sorted(os.listdir("qa")): print(p, os.path.getsize("qa/" + p))
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          name: qa-${{ inputs.label }}
+          path: qa
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
           name: film-${{ inputs.label }}
-          path: out
+          path: |
+            out/why-staplers-have-two-settings.mp4
+            out/why-staplers-have-two-settings-poster.jpg
           if-no-files-found: error
           retention-days: 14

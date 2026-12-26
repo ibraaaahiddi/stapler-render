@@ -33,6 +33,10 @@ on:
         description: "Frame used for the poster JPEG"
         required: false
         default: "1340"
+      grade:
+        description: "Optional ffmpeg -vf grade for the video stream (empty = none)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -74,11 +78,15 @@ jobs:
           PRESET: ${{ inputs.preset }}
           POSTER_FRAME: ${{ inputs.poster_frame }}
           LABEL: ${{ inputs.label }}
+          GRADE: ${{ inputs.grade }}
         run: |
           set -euo pipefail
           ffmpeg -version | head -1
           NAME=why-staplers-have-two-settings
+          VF=()
+          if [ -n "$GRADE" ]; then VF=(-vf "$GRADE"); fi
           ffmpeg -hide_banner -y -framerate 30 -i final/frame_%05d.jpg -i stapler/cloud/soundtrack.mp3 \
+            "${VF[@]}" \
             -c:v libx264 -preset "$PRESET" -crf "$CRF" -profile:v high -level 4.2 -pix_fmt yuv420p \
             -x264-params "keyint=60:min-keyint=30:bframes=3:ref=4" \
             -color_primaries bt709 -color_trc bt709 -colorspace bt709 \

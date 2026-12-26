@@ -117,6 +117,34 @@ def setup_scene(samples=64, prefer_gpu=False, denoise=True):
     cy.glossy_bounces = 4
     cy.transmission_bounces = 4
     cy.transparent_max_bounces = 8
+
+    # Optional env-var overrides (used by render benchmarks / cloud workers).
+    def _env_int(name, default):
+        v = os.environ.get(name, "")
+        try:
+            return int(v) if v != "" else default
+        except ValueError:
+            return default
+
+    def _env_float(name, default):
+        v = os.environ.get(name, "")
+        try:
+            return float(v) if v != "" else default
+        except ValueError:
+            return default
+
+    cy.adaptive_threshold = _env_float("STAPLER_ADAPTIVE", cy.adaptive_threshold)
+    cy.adaptive_min_samples = _env_int("STAPLER_MIN_SAMPLES", cy.adaptive_min_samples)
+    cy.max_bounces = _env_int("STAPLER_MAX_BOUNCES", cy.max_bounces)
+    cy.diffuse_bounces = _env_int("STAPLER_DIFFUSE_BOUNCES", cy.diffuse_bounces)
+    cy.glossy_bounces = _env_int("STAPLER_GLOSSY_BOUNCES", cy.glossy_bounces)
+    cy.transmission_bounces = _env_int("STAPLER_TRANSMISSION_BOUNCES", cy.transmission_bounces)
+    cy.transparent_max_bounces = _env_int("STAPLER_TRANSPARENT_BOUNCES", cy.transparent_max_bounces)
+    if os.environ.get("STAPLER_PREFILTER", ""):
+        try:
+            cy.denoising_prefilter = os.environ["STAPLER_PREFILTER"]
+        except Exception as e:  # noqa: BLE001
+            print("prefilter warn", e)
     cy.caustics_reflective = False
     cy.caustics_refractive = False
     cy.sample_clamp_indirect = 10.0

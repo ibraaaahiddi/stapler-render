@@ -1,0 +1,66 @@
+name: bench
+
+# One-off Cycles speed/quality benchmark (full-res 1080x1920 frames, one frame per job).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        include:
+          - { id: base16_3A,  frame: "580",  samples: "16", adaptive: "0.02", mins: "4", maxb: "8", diffb: "4", glossb: "4", transb: "4", transpb: "8", denoise: "1", prefilter: "ACCURATE" }
+          - { id: fast16_3A,  frame: "580",  samples: "16", adaptive: "0.04", mins: "4", maxb: "4", diffb: "2", glossb: "2", transb: "0", transpb: "0", denoise: "1", prefilter: "FAST" }
+          - { id: fast12_3A,  frame: "580",  samples: "12", adaptive: "0.05", mins: "3", maxb: "4", diffb: "2", glossb: "2", transb: "0", transpb: "0", denoise: "1", prefilter: "FAST" }
+          - { id: fast24_3A,  frame: "580",  samples: "24", adaptive: "0.04", mins: "4", maxb: "4", diffb: "2", glossb: "2", transb: "0", transpb: "0", denoise: "1", prefilter: "FAST" }
+          - { id: nodn16_3A,  frame: "580",  samples: "16", adaptive: "0.04", mins: "4", maxb: "4", diffb: "2", glossb: "2", transb: "0", transpb: "0", denoise: "0", prefilter: "FAST" }
+          - { id: fast16_6B,  frame: "1290", samples: "16", adaptive: "0.04", mins: "4", maxb: "4", diffb: "2", glossb: "2", transb: "0", transpb: "0", denoise: "1", prefilter: "FAST" }
+          - { id: fast12_6B,  frame: "1290", samples: "12", adaptive: "0.05", mins: "3", maxb: "4", diffb: "2", glossb: "2", transb: "0", transpb: "0", denoise: "1", prefilter: "FAST" }
+          - { id: base24_6B,  frame: "1290", samples: "24", adaptive: "0.02", mins: "6", maxb: "8", diffb: "4", glossb: "4", transb: "4", transpb: "8", denoise: "1", prefilter: "ACCURATE" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Runner info
+        run: |
+          nproc; lscpu | grep -E 'Model name|^CPU\(s\)|MHz|Thread|Core' || true; free -g | head -2
+      - name: Install Blender 4.5.9 LTS
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 6 --retry-delay 3 --retry-all-errors -o /tmp/blender.tar.xz \
+            https://download.blender.org/release/Blender4.5/blender-4.5.9-linux-x64.tar.xz
+          mkdir -p /opt/blender
+          tar -xJf /tmp/blender.tar.xz -C /opt/blender --strip-components=1
+          rm -f /tmp/blender.tar.xz
+          /opt/blender/blender --version | head -1
+      - name: Render bench frame
+        env:
+          FRAME: ${{ matrix.frame }}
+          SAMPLES: ${{ matrix.samples }}
+          STAPLER_ADAPTIVE: ${{ matrix.adaptive }}
+          STAPLER_MIN_SAMPLES: ${{ matrix.mins }}
+          STAPLER_MAX_BOUNCES: ${{ matrix.maxb }}
+          STAPLER_DIFFUSE_BOUNCES: ${{ matrix.diffb }}
+          STAPLER_GLOSSY_BOUNCES: ${{ matrix.glossb }}
+          STAPLER_TRANSMISSION_BOUNCES: ${{ matrix.transb }}
+          STAPLER_TRANSPARENT_BOUNCES: ${{ matrix.transpb }}
+          STAPLER_PREFILTER: ${{ matrix.prefilter }}
+          DENOISE: ${{ matrix.denoise }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          ARGS="--frames $FRAME --percent 100 --samples $SAMPLES --out-dir out --still-ext png"
+          if [ "$DENOISE" != "1" ]; then ARGS="$ARGS --no-denoise"; fi
+          /opt/blender/blender -b --python-exit-code 1 -P stapler/build_scene.py -- $ARGS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-${{ matrix.id }}
+          path: out
+          if-no-files-found: warn
+          retention-days: 7

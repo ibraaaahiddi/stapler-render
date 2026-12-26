@@ -228,7 +228,7 @@ def build_stapler():
     anvil = bpy.context.object
     anvil.name = "anvil_disc"
     anvil.data.name = "anvil_disc"
-    anvil.data.materials.append(M["steel"])
+    anvil.data.materials.append(M["anvil_steel"])
     anvil.data.materials.append(M["groove"])
     S["objs"]["anvil_disc"] = anvil
     bpy.context.view_layer.update()

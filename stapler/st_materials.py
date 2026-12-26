@@ -135,12 +135,22 @@ def build_materials():
     noise_rough(nt, b, -180, 200, scale=85.0, lo=0.13, hi=0.24)
     bump_noise(nt, b, -180, -150, scale=1800.0, strength=0.025, distance=0.000012)
 
-    # ------------------------------------------------------------------ groove cut faces (blued steel, satin)
+    # ------------------------------------------------------------------ anvil disc face (brushed satin stainless)
+    # A satin finish instead of a mirror: the face keeps a soft silver gradient from the cards
+    # instead of clipping to white, so the two dark clincher grooves stay legible at low angles.
+    m, nt, b, out = _base("anvil_steel")
+    Sin(b, "Base Color", (0.50, 0.52, 0.545, 1))
+    Sin(b, "Metallic", 1.0)
+    Sin(b, "Anisotropic", 0.45)
+    noise_rough(nt, b, -180, 200, scale=75.0, lo=0.27, hi=0.37)
+    bump_noise(nt, b, -180, -150, scale=2600.0, strength=0.04, distance=0.000014)
+
+    # ------------------------------------------------------------------ groove cut faces (blued steel, matte)
     m, nt, b, out = _base("groove")
-    Sin(b, "Base Color", (0.048, 0.058, 0.075, 1))
-    Sin(b, "Metallic", 0.85)
-    Sin(b, "Anisotropic", 0.25)
-    noise_rough(nt, b, -180, 150, scale=170.0, lo=0.34, hi=0.46)
+    Sin(b, "Base Color", (0.026, 0.032, 0.044, 1))
+    Sin(b, "Metallic", 0.55)
+    Sin(b, "Anisotropic", 0.15)
+    noise_rough(nt, b, -180, 150, scale=170.0, lo=0.46, hi=0.60)
 
     # ------------------------------------------------------------------ dark seat ring / gap
     m, nt, b, out = _base("seat")

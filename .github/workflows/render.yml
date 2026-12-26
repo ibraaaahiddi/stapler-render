@@ -1,0 +1,123 @@
+name: render
+
+# Private Cycles (CPU) render worker for the stapler film.
+# Triggered with `gh workflow run render.yml -R ibraaaahiddi/stapler-render -f ...`.
+on:
+  workflow_dispatch:
+    inputs:
+      frames:
+        description: "Frames at 30 fps, e.g. 580 or 0-107,540-623"
+        required: true
+        default: "580"
+      chunk:
+        description: "Frames per job"
+        required: false
+        default: "4"
+      samples:
+        description: "Cycles samples"
+        required: false
+        default: "32"
+      percent:
+        description: "Resolution percentage of 1080x1920"
+        required: false
+        default: "100"
+      exposure:
+        description: "View exposure offset (stops)"
+        required: false
+        default: "0"
+      denoise:
+        description: "1 = OpenImageDenoise on, 0 = off"
+        required: false
+        default: "1"
+      label:
+        description: "Artifact label (short)"
+        required: false
+        default: "test"
+      skip_existing:
+        description: "1 = skip frames already present in the incoming artifact"
+        required: false
+        default: "0"
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+      count: ${{ steps.m.outputs.count }}
+    steps:
+      - id: m
+        env:
+          FRAMES: ${{ inputs.frames }}
+          CHUNK: ${{ inputs.chunk }}
+        run: |
+          python3 - <<'PY'
+          import os, json
+          def parse(spec):
+              out = []
+              for tok in spec.replace(" ", "").split(","):
+                  if not tok:
+                      continue
+                  if "-" in tok:
+                      a, b = tok.split("-", 1)
+                      step = 1
+                      if ":" in b:
+                          b, step = b.split(":", 1)
+                      out.extend(range(int(a), int(b) + 1, int(step)))
+                  else:
+                      out.append(int(tok))
+              return out
+          fr = parse(os.environ["FRAMES"])
+          ch = max(1, int(os.environ["CHUNK"]))
+          chunks = [fr[i:i + ch] for i in range(0, len(fr), ch)]
+          include = [{"idx": i + 1, "frames": ",".join(str(x) for x in c)} for i, c in enumerate(chunks)]
+          print("frames=%d chunks=%d" % (len(fr), len(include)))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("matrix=%s\n" % json.dumps({"include": include}))
+              f.write("count=%d\n" % len(include))
+          PY
+
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender 4.5.9 LTS
+        run: |
+          set -euo pipefail
+          echo "job start $(date -u +%FT%TZ)"
+          curl -fsSL --retry 6 --retry-delay 3 --retry-all-errors -o /tmp/blender.tar.xz \
+            https://download.blender.org/release/Blender4.5/blender-4.5.9-linux-x64.tar.xz
+          mkdir -p /opt/blender
+          tar -xJf /tmp/blender.tar.xz -C /opt/blender --strip-components=1
+          rm -f /tmp/blender.tar.xz
+          /opt/blender/blender --version | head -3
+          echo "blender ready $(date -u +%FT%TZ)"
+      - name: Render chunk
+        env:
+          FRAMES: ${{ matrix.frames }}
+          SAMPLES: ${{ inputs.samples }}
+          PERCENT: ${{ inputs.percent }}
+          EXPOSURE: ${{ inputs.exposure }}
+          DENOISE: ${{ inputs.denoise }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          ARGS="--frames $FRAMES --percent $PERCENT --samples $SAMPLES --out-dir out --exposure $EXPOSURE --still-ext png"
+          if [ "$DENOISE" != "1" ]; then ARGS="$ARGS --no-denoise"; fi
+          /opt/blender/blender -b --python-exit-code 1 -P stapler/build_scene.py -- $ARGS
+          echo "render done $(date -u +%FT%TZ)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frames-${{ inputs.label }}-${{ matrix.idx }}
+          path: out
+          if-no-files-found: warn
+          retention-days: 7

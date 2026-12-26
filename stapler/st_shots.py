@@ -44,9 +44,15 @@ _HCOV_SENSOR_6A = 0.036                            # 6A is 1080x960 (landscape)
 
 
 def s_for_cov(lens, hcov, landscape=False):
-    """Thin-lens focus distance (m) so the horizontal frame covers `hcov` metres."""
+    """Pinhole distance (m) so the horizontal frame covers `hcov` metres.
+
+    The sensor fit is AUTO: the 36 mm sensor width is laid along the larger image
+    dimension, so the portrait horizontal sensor extent is 36 * 1080/1920 = 20.25 mm and
+    a frame at distance s covers s * sens / f metres.  (The earlier f * (1 + hcov/sens)
+    form over-estimated the distance by +f, i.e. every shot was wider than commanded.)
+    """
     sens = _HCOV_SENSOR_6A if landscape else _HCOV_SENSOR_PORTRAIT
-    return (lens / 1000.0) * (1.0 + hcov / sens)
+    return (lens / 1000.0) * hcov / sens
 
 
 def orbit(target, az_deg, el_deg, dist):
@@ -352,11 +358,17 @@ def build_cards():
                 T.y + r * math.cos(e) * math.cos(p),
                 T.z + r * math.sin(e))
 
+    # v4 card design: the horizontal chrome top and the anvil face mirror the cards that
+    # sit BEHIND the stapler, so the back of the arc is built from narrow strips and small
+    # soft patches instead of two huge panels.  Big panels clipped top faces to flat white;
+    # strips give the arm / anvil a dark-chrome gradient with bright streaks.
     specs = [
         # name, phi, el, r, size_x, size_y, colour, strength
-        ("card_back_window", 34.0, 19.0, 0.62, 0.42, 0.30, (1.0, 0.92, 0.80), 7.5),
-        ("card_back_cool", -28.0, 20.0, 0.62, 0.40, 0.32, (0.80, 0.89, 1.0), 5.5),
-        ("card_back_strip", 8.0, 34.0, 0.62, 0.06, 0.44, (1.0, 0.95, 0.88), 12.0),
+        ("card_back_strip_a", 27.0, 21.0, 0.62, 0.085, 0.36, (1.0, 0.92, 0.80), 9.5),
+        ("card_back_strip_b", -15.0, 23.0, 0.62, 0.065, 0.32, (0.80, 0.89, 1.0), 7.5),
+        ("card_back_window", 48.0, 14.0, 0.62, 0.19, 0.18, (1.0, 0.90, 0.78), 4.2),
+        ("card_back_cool", -40.0, 13.0, 0.62, 0.13, 0.15, (0.80, 0.89, 1.0), 2.8),
+        ("card_back_strip", 6.0, 36.0, 0.62, 0.05, 0.40, (1.0, 0.95, 0.88), 8.0),
         ("card_front_strip", -150.0, 12.0, 0.62, 0.085, 0.50, (0.92, 0.96, 1.0), 11.0),
         ("card_front_fill", 152.0, 10.0, 0.62, 0.30, 0.26, (1.0, 0.89, 0.76), 3.2),
         ("card_shoulder_strip", -128.0, 40.0, 0.60, 0.07, 0.50, (1.0, 0.86, 0.68), 16.0),
@@ -366,9 +378,8 @@ def build_cards():
     for name, phi, el, r, sx, sy, col, st in specs:
         loc = cpos(phi, el, r)
         cards[name] = add_card(name, loc, T, sx, sy, col, st)
-    # big overhead softbox (covers top-down anvil macros and high-angle shots)
-    cards["card_top_box"] = add_card("card_top_box", (0.030, 0.065, 0.52), (0.040, 0.0, 0.020),
-                                     0.58, 0.46, (1.0, 0.95, 0.88), 6.0)
+    # No overhead softbox: top-down anvil macros (2B/3A/4A) reflect the HDRI sky instead,
+    # which keeps the brushed anvil face silver (not white) so both dark grooves read.
     S["cards"] = cards
     return cards
 
@@ -462,6 +473,11 @@ def _vis(*extra):
     return set(extra) | {"desk", "deskprops"}
 
 
+def _desk(*extra):
+    """Desk only (no coin / notebook / sheet-stack props): macro and cutaway shots."""
+    return set(extra) | {"desk"}
+
+
 def apply_shot(name, frame, f0, f1, variant=None):
     t = (frame - f0) / FPS
     dur = (f1 - f0) / FPS
@@ -471,8 +487,8 @@ def apply_shot(name, frame, f0, f1, variant=None):
     reset_shared()
 
     if name == "0A":
-        # low 3/4 push-in: press, hold, release; the staple stays behind in the paper
-        set_vis(_vis("arm", "base", "anvil", "wire", "paper_low", "paper_top"))
+        # 0.0-3.6  press, hold, release: the chrome top pushes; the staple stays in the paper
+        set_vis(_desk("arm", "base", "anvil", "wire", "paper_low", "paper_top"))
         p = press_curve(t, 0.50, 1.70, 2.55, 3.30)
         theta = press_theta_from_p(p)
         set_mech(theta, 1.0, 0.0)
@@ -480,15 +496,15 @@ def apply_shot(name, frame, f0, f1, variant=None):
             set_mech(THETA_MAX, 1.0, 0.0, follow_wire=False)
             obj("hero_wire").location = (STAPLE_X, 0.0, CROWN_FINAL_Z)
             obj("pivot").rotation_euler = (0.0, theta, 0.0)
-        tgt = vlerp((0.045, -0.006, 0.0270), (0.048, -0.004, 0.0265), e)
-        lens = 52.0
-        dist = s_for_cov(lens, lerp(0.170, 0.152, e))
-        pos = orbit(tgt, lerp(-34.0, -29.0, e), lerp(19.0, 16.0, e), dist)
-        set_camera(pos, tgt, lens, 9.0, (0.050, -0.004, 0.0270), shift_y=-0.055)
+        tgt = vlerp((0.030, -0.010, 0.0292), (0.034, -0.009, 0.0286), e)
+        lens = 58.0
+        dist = s_for_cov(lens, lerp(0.188, 0.170, e))
+        pos = orbit(tgt, lerp(45.0, 39.0, e), lerp(25.0, 22.0, e), dist)
+        set_camera(pos, tgt, lens, 8.0, (0.050, -0.004, 0.0278), shift_y=-0.05)
 
     elif name == "0B":
-        # cutaway under-page close-up: leg tips land, then curl inward over the anvil
-        set_vis(_vis("base", "anvil", "wire"))
+        # 3.6-6.9  cutaway close-up: leg tips land in the grooves, then curl inward over the anvil
+        set_vis(_desk("base", "anvil", "wire"))
         p_contact = THETA_CONTACT_FRAC()
         p = 0.0
         if t >= 0.18:
@@ -497,72 +513,72 @@ def apply_shot(name, frame, f0, f1, variant=None):
             p = p_contact + (1 - p_contact) * smoothstep(0.62, 1.95, t)
         theta = press_theta_from_p(p)
         set_mech(theta, 1.0, 0.0)
-        tgt = vlerp((0.0502, 0.000, 0.0250), (0.0510, 0.000, 0.0228), e)
+        tgt = vlerp((0.0504, 0.000, 0.0248), (0.0512, 0.000, 0.0230), e)
         lens = 58.0
-        dist = s_for_cov(lens, lerp(0.050, 0.041, e))
-        pos = orbit(tgt, lerp(34.0, 18.0, e), lerp(36.0, 26.0, e), dist)
-        set_camera(pos, tgt, lens, 22.0, (0.0508, -0.001, 0.0218), shift_y=-0.03)
+        dist = s_for_cov(lens, lerp(0.058, 0.048, e))
+        pos = orbit(tgt, lerp(33.0, 17.0, e), lerp(37.0, 27.0, e), dist)
+        set_camera(pos, tgt, lens, 22.0, (0.0508, -0.001, 0.0218), shift_y=-0.04)
 
     elif name == "1A":
-        # tight macro side-on: driver blade pushes down; crown rides the blade, legs untouched
-        set_vis(_vis("arm", "wire", "paper_low", "paper_top"))
-        p = 0.12 * smoothstep(0.15, 1.15, t) + 0.05 * smoothstep(1.15, 1.6, t)
+        # 6.9-9.4  tight macro: the blade only pushes down; the crown rides the blade, legs untouched
+        set_vis(_desk("arm", "wire", "paper_low", "paper_top"))
+        p = 0.12 * smoothstep(0.15, 1.15, t) + 0.05 * smoothstep(1.15, 1.60, t)
         theta = press_theta_from_p(p)
         set_mech(theta, 1.0, 0.0)
-        tgt = vlerp((0.048, -0.002, 0.0302), (0.049, -0.002, 0.0298), e)
-        lens = 70.0
-        dist = s_for_cov(lens, lerp(0.057, 0.053, e))
-        pos = orbit(tgt, lerp(17.0, 9.0, e), 8.5, dist)
-        f = vlerp((0.050, -0.004, 0.0272), (0.050, -0.004, 0.0308), ease_in_out(0.35, 1.55, t))
-        set_camera(pos, tgt, lens, 16.0, f, shift_y=-0.05)
+        tgt = vlerp((0.0492, -0.0060, 0.0286), (0.0498, -0.0060, 0.0278), e)
+        lens = 90.0
+        dist = s_for_cov(lens, lerp(0.046, 0.038, e))
+        pos = orbit(tgt, lerp(27.0, 17.0, e), lerp(14.0, 11.5, e), dist)
+        f = vlerp((0.050, -0.004, 0.0296), (0.050, -0.004, 0.0300), ease_in_out(0.35, 1.55, t))
+        set_camera(pos, tgt, lens, 11.0, f, shift_y=-0.05)
 
     elif name == "1B":
-        # slow orbit below the paper edge, rising slightly: straight legs hang in empty air
-        set_vis(_vis("wire", "paper_low", "paper_top"))
+        # 9.4-12.1  low orbit that rises from below the sheet edge: the straight legs hang in empty air
+        set_vis(_desk("arm", "wire", "paper_low", "paper_top"))
         p = 0.10 + 0.05 * smoothstep(0.0, 1.2, t)
         theta = press_theta_from_p(p)
         set_mech(theta, 1.0, 0.0)
-        tgt = vlerp((0.0500, 0.000, 0.0262), (0.0502, 0.000, 0.0258), e)
-        lens = 62.0
-        dist = s_for_cov(lens, lerp(0.042, 0.040, e))
-        pos = orbit(tgt, lerp(52.0, 20.0, e), lerp(2.0, 15.0, e), dist)
-        set_camera(pos, tgt, lens, 20.0, (0.050, -0.001, 0.0262), shift_y=-0.04)
+        tgt = vlerp((0.0500, -0.0030, 0.0266), (0.0502, -0.0030, 0.0264), e)
+        lens = 78.0
+        dist = s_for_cov(lens, lerp(0.040, 0.034, e))
+        pos = orbit(tgt, lerp(24.0, 4.0, e), lerp(-5.0, 1.0, e), dist)
+        set_camera(pos, tgt, lens, 22.0, (0.050, -0.002, 0.0252), shift_y=-0.045)
 
     elif name == "2A":
-        # crane/dolly drop into the base recess, landing on the little steel plate
-        set_vis(_vis("base", "anvil"))
+        # 12.1-15.0  crane/dolly drop into the base recess, landing on the little steel plate
+        set_vis(_desk("base", "anvil"))
         set_mech(0.0, 1.0, 0.0)
         eo = ease_out(0.0, 2.0, t)
-        tgt = vlerp((0.050, 0.0, 0.0220), (0.050, 0.0, 0.0210), eo)
+        tgt = vlerp((0.040, 0.0, 0.0216), (0.050, 0.0, 0.0210), eo)
         lens = lerp(42.0, 58.0, eo)
-        dist = s_for_cov(lens, lerp(0.170, 0.042, eo))
-        pos = orbit(tgt, lerp(-22.0, 14.0, eo), lerp(48.0, 28.0, eo), dist)
-        set_camera(pos, tgt, lens, 16.0, (0.050, -0.001, 0.0209), shift_y=-0.03)
+        dist = s_for_cov(lens, lerp(0.150, 0.052, eo))
+        pos = orbit(tgt, lerp(-21.0, 13.0, eo), lerp(46.0, 30.0, eo), dist)
+        set_camera(pos, tgt, lens, 16.0, (0.050, -0.001, 0.0209), shift_y=-0.045)
 
     elif name == "2B":
-        # macro 26-degree arc across the plate face + soft rack focus
-        set_vis(_vis("base", "anvil"))
+        # 15.0-18.0  macro 28-degree arc across the plate face + soft rack focus
+        set_vis(_desk("base", "anvil"))
         set_mech(0.0, 1.0, 0.0)
-        tgt = (0.050, 0.000, 0.0208)
+        tgt = (0.050, 0.000, 0.0207)
         lens = 68.0
-        dist = s_for_cov(lens, 0.032)
-        pos = orbit(tgt, lerp(44.0, 16.0, e), 44.0, dist)
-        f = vlerp((0.0545, -0.0065, 0.0208), (0.0525, 0.0035, 0.0208), smoothstep(0.5, 2.4, t))
-        set_camera(pos, tgt, lens, 40.0, f, shift_y=-0.02)
+        dist = s_for_cov(lens, 0.036)
+        pos = orbit(tgt, lerp(44.0, 16.0, e), 45.0, dist)
+        f = vlerp((0.0448, -0.0062, 0.0207), (0.0536, 0.0040, 0.0207), smoothstep(0.5, 2.4, t))
+        set_camera(pos, tgt, lens, 40.0, f, shift_y=-0.045)
 
     elif name == "3A":
-        # top-down macro slide across the anvil face: both grooves + well/ramp
-        set_vis(_vis("base", "anvil"))
+        # 18.0-20.8  top-down macro slide across the anvil face: both grooves + well/ramp
+        set_vis(_desk("base", "anvil"))
         set_mech(0.0, 1.0, 0.0)
-        tgt = vlerp((0.0440, -0.0012, 0.0208), (0.0565, 0.0012, 0.0208), e)
+        tgt = vlerp((0.0435, -0.0012, 0.0208), (0.0546, 0.0012, 0.0208), e)
         lens = 70.0
-        dist = s_for_cov(lens, lerp(0.0335, 0.0270, e))
-        pos = orbit(tgt, 25.0, 74.0, dist)
-        set_camera(pos, tgt, lens, 45.0, (tgt[0], tgt[1], 0.0208), shift_y=-0.02)
+        dist = s_for_cov(lens, lerp(0.0345, 0.0292, e))
+        pos = orbit(tgt, 25.0, 76.0, dist)
+        set_camera(pos, tgt, lens, 45.0, (tgt[0], tgt[1], 0.0208), shift_y=-0.045)
 
     elif name == "3B":
-        # leg tips drop into the wells, ride the ramps, roll inward flat
-        set_vis(_vis("base", "anvil", "wire"))
+        # 20.8-24.2  leg tips drop into the wells, ride the ramps, roll inward flat
+        set_vis(_desk("base", "anvil", "wire"))
         p_contact = THETA_CONTACT_FRAC()
         p = 0.0
         if t > 0.10:
@@ -571,111 +587,133 @@ def apply_shot(name, frame, f0, f1, variant=None):
             p = p_contact + (1 - p_contact) * smoothstep(0.62, 2.02, t)
         theta = press_theta_from_p(p)
         set_mech(theta, 1.0, 0.0)
-        tgt = vlerp((0.0510, 0.000, 0.0242), (0.0522, 0.000, 0.0232), e)
+        tgt = vlerp((0.0506, 0.000, 0.0242), (0.0518, 0.000, 0.0230), e)
         lens = 64.0
-        dist = s_for_cov(lens, lerp(0.043, 0.039, e))
-        pos = orbit(tgt, lerp(28.0, 14.0, e), lerp(25.0, 20.0, e), dist)
-        set_camera(pos, tgt, lens, 22.0, (0.0515, -0.002, 0.0222), shift_y=-0.03)
+        dist = s_for_cov(lens, lerp(0.048, 0.041, e))
+        pos = orbit(tgt, lerp(27.0, 14.0, e), lerp(28.0, 22.0, e), dist)
+        set_camera(pos, tgt, lens, 22.0, (0.0515, -0.002, 0.0220), shift_y=-0.045)
 
     elif name == "4A":
-        # top-down, slow 180-degree coin-like spin of the anvil disc
-        set_vis(_vis("base", "anvil"))
+        # 24.2-27.5  top-down, slow 180-degree coin-like spin of the anvil disc
+        set_vis(_desk("base", "anvil"))
         ang = math.pi * ease_in_out(0.55, 1.90, t)
         set_mech(0.0, 1.0, ang)
-        tgt = (0.050, 0.000, 0.0208)
+        tgt = (0.050, 0.000, 0.0207)
         lens = 68.0
-        dist = s_for_cov(lens, lerp(0.031, 0.029, e))
-        pos = orbit(tgt, lerp(-18.0, 2.0, e), 72.0, dist)
-        set_camera(pos, tgt, lens, 32.0, (0.050, 0.0, 0.0208), shift_y=-0.02)
+        dist = s_for_cov(lens, lerp(0.0335, 0.0305, e))
+        pos = orbit(tgt, lerp(-18.0, 2.0, e), 73.0, dist)
+        set_camera(pos, tgt, lens, 32.0, (0.050, 0.0, 0.0208), shift_y=-0.045)
 
     elif name == "4B":
-        # reversed grooves: push-in on the outward ramps (anvil turned 180)
-        set_vis(_vis("base", "anvil"))
+        # 27.5-31.1  reversed grooves: push-in on the outward ramps (anvil turned 180)
+        set_vis(_desk("base", "anvil"))
         set_mech(0.0, 1.0, math.pi)
-        tgt = vlerp((0.0500, 0.000, 0.0208), (0.0488, 0.000, 0.0208), e)
+        tgt = vlerp((0.0500, 0.000, 0.0208), (0.0490, 0.000, 0.0208), e)
         lens = 70.0
-        dist = s_for_cov(lens, lerp(0.040, 0.029, e))
-        pos = orbit(tgt, lerp(22.0, 10.0, e), lerp(48.0, 42.0, e), dist)
-        set_camera(pos, tgt, lens, 45.0, (0.0476, -0.001, 0.0208), shift_y=-0.02)
+        dist = s_for_cov(lens, lerp(0.044, 0.031, e))
+        pos = orbit(tgt, lerp(22.0, 10.0, e), lerp(50.0, 43.0, e), dist)
+        set_camera(pos, tgt, lens, 45.0, (0.0480, -0.001, 0.0208), shift_y=-0.045)
 
     elif name == "5A":
-        # low side cutaway, matching 0A framing: anvil turned 180, legs flare outward (-X)
-        set_vis(_vis("arm", "base", "anvil", "wire"))
+        # 31.1-34.2  low cutaway, same push: anvil turned 180, the legs flare outward (-X), release
+        set_vis(_desk("arm", "base", "anvil", "wire"))
         p_contact = THETA_CONTACT_FRAC()
         p = 0.0
         if t > 0.10:
             p = min(p_contact, smoothstep(0.10, 0.58, t) * p_contact)
         if t > 0.60:
-            p = p_contact + (1 - p_contact) * smoothstep(0.60, 1.95, t)
+            p = p_contact + (1 - p_contact) * smoothstep(0.60, 1.85, t)
+        p *= 1.0 - smoothstep(2.05, 2.75, t)   # release: lift the arm off the finished staple
         theta = press_theta_from_p(p)
-        set_mech(theta, -1.0, math.pi)
-        tgt = vlerp((0.047, -0.004, 0.0268), (0.049, -0.003, 0.0260), e)
-        lens = 52.0
-        dist = s_for_cov(lens, lerp(0.168, 0.150, e))
-        pos = orbit(tgt, lerp(-33.0, -28.0, e), lerp(16.0, 14.0, e), dist)
-        set_camera(pos, tgt, lens, 9.0, (0.050, -0.003, 0.0250), shift_y=-0.055)
+        if t > 2.05:
+            set_mech(THETA_MAX, -1.0, math.pi, follow_wire=False)
+            obj("hero_wire").location = (STAPLE_X, 0.0, CROWN_FINAL_Z)
+            obj("pivot").rotation_euler = (0.0, theta, 0.0)
+        else:
+            set_mech(theta, -1.0, math.pi)
+        # start on the 0A-style 3/4 frame, then drift in and up as the arm lifts off the
+        # outward-bent staple so the flared legs on the anvil read clearly.
+        p_sh = ease_in_out(2.0, dur, t)
+        tgt = vlerp((0.038, -0.004, 0.0274), (0.049, -0.002, 0.0236), p_sh)
+        lens = 58.0
+        dist = s_for_cov(lens, lerp(0.172, 0.106, p_sh))
+        pos = orbit(tgt, lerp(-35.0, -24.0, p_sh), lerp(23.0, 31.0, p_sh), dist)
+        f = vlerp((0.050, -0.004, 0.0275), (0.050, -0.002, 0.0222), ease_in_out(1.7, 2.7, t))
+        set_camera(pos, tgt, lens, 10.0, f, shift_y=-0.05)
 
     elif name == "5B":
-        # the sheet lifts away; the outward-bent staple stays on the anvil, then pops free
-        set_vis(_vis("base", "anvil", "wire", "lift"))
+        # 34.2-37.7  the sheet lifts away; the outward-bent staple stays on the anvil, then pops free
+        set_vis(_desk("base", "anvil", "wire", "lift"))
         lift = obj("lift_sheet")
         l0 = S["lift0"]
-        ul = ease_in_out(0.10, 1.75, t)
-        lift.location = (l0["loc"].x + 0.006 * ul, l0["loc"].y - 0.010 * ul, l0["loc"].z + 0.030 * ul)
-        lift.rotation_euler = (l0["rot"].x + 0.34 * ul, 0.10 * ul, l0["rot"].z - 0.16 * ul)
+        ul = ease_in_out(0.10, 1.30, t)
+        # the sheet is pulled up and away to the left (out of frame) like a page being lifted off
+        lift.location = (l0["loc"].x - 0.265 * ul, l0["loc"].y + 0.035 * ul,
+                         l0["loc"].z + 0.010 * smoothstep(0.0, 0.25, ul) + 0.004 * math.sin(math.pi * ul))
+        lift.rotation_euler = (l0["rot"].x + 0.34 * ul, 0.06 * ul, l0["rot"].z + 0.10 * ul)
         update_wire(-1.0, -1.0)
         w = obj("hero_wire")
         w.rotation_euler = (0.0, 0.0, 0.0)
-        if t < 1.05:
+        DROP = (STAPLE_X + 0.008, -0.042, 0.00055)   # desk spot in front of the base lip
+        t_hop0, t_hop1 = 1.30, 2.20
+        if t < t_hop0:
             w.location = (STAPLE_X, 0.0, CROWN_FINAL_Z)
-        elif t < 1.95:
-            up = t - 1.05
+        elif t < t_hop1:
+            up = t - t_hop0
             hop = 4.0 * up * (1.0 - up / 0.9) if up < 0.9 else 0.0
-            e2 = smoothstep(1.05, 1.95, t)
-            w.location = (STAPLE_X + 0.006 * e2, -0.026 * e2, CROWN_FINAL_Z - 0.0205 * e2 + 0.006 * hop)
+            e2 = smoothstep(t_hop0, t_hop1, t)
+            w.location = (STAPLE_X + 0.008 * e2, DROP[1] * e2, CROWN_FINAL_Z - 0.0210 * e2 + 0.007 * hop)
             w.rotation_euler = (0.0, 0.0, 0.55 * e2)
         else:
-            w.location = (STAPLE_X + 0.006, -0.026, 0.00055)
+            w.location = DROP
             w.rotation_euler = (0.0, 0.0, 0.55)
         obj("pivot").rotation_euler = (0.0, 0.0, 0.0)
         obj("anvil_empty").rotation_euler = (0.0, 0.0, math.pi)
-        tgt = vlerp((0.053, -0.004, 0.0235), (0.053, -0.012, 0.0215), e)
+        # camera: hold on the anvil while the sheet clears, then pan down and push in to follow
+        # the staple as it hops to the desk and settles.
+        scam = ease_in_out(1.05, 2.35, t)
+        tgt = vlerp((0.052, -0.002, 0.0236), (0.058, -0.0410, 0.0040), scam)
         lens = 58.0
-        dist = s_for_cov(lens, lerp(0.068, 0.090, e))
-        pos = orbit(tgt, lerp(25.0, 17.0, e), lerp(24.0, 30.0, e), dist)
+        dist = s_for_cov(lens, lerp(0.074, 0.040, scam))
+        pos = orbit(tgt, lerp(26.0, 15.0, scam), lerp(25.0, 34.0, scam), dist)
         # rack focus: staple on anvil -> hop -> desk spot
-        if t < 0.95:
+        if t < 1.15:
             f = (0.051, -0.003, 0.0220)
-        elif t < 1.95:
-            f = vlerp((0.051, -0.004, 0.0220), (0.056, -0.022, 0.0040), smoothstep(0.95, 1.95, t))
+        elif t < 2.20:
+            f = vlerp((0.051, -0.004, 0.0220), (0.058, -0.040, 0.0018), smoothstep(1.15, 2.20, t))
         else:
-            f = (0.056, -0.024, 0.0020)
-        set_camera(pos, tgt, lens, 11.0, f, shift_y=-0.03)
+            f = (0.058, -0.040, 0.0018)
+        set_camera(pos, tgt, lens, 11.0, f, shift_y=-0.04)
 
     elif name == "6A":
-        # split-screen half panels (1080x960 each): slow lateral track, blade down on both halves
+        # 37.7-41.0  split-screen half panels (1080x960): top = inward lock, bottom = outward pin
         var = variant or "top"
-        set_vis(_vis("arm", "base", "anvil", "wire"))
-        p_contact = THETA_CONTACT_FRAC()
-        p = 0.0
-        if t > 0.12:
-            p = min(p_contact, smoothstep(0.12, 0.55, t) * p_contact)
-        if t > 0.58:
-            p = p_contact + (1 - p_contact) * smoothstep(0.58, 1.70, t)
-        theta = press_theta_from_p(p)
+        set_vis(_desk("arm", "base", "anvil", "wire"))
         if var == "top":
-            set_mech(theta, 1.0, 0.0)
+            sgn, ang = 1.0, 0.0       # normal anvil: legs curl inward and lock
         else:
-            set_mech(theta, -1.0, math.pi)
-        tgt = vlerp((0.046, -0.001, 0.0282), (0.050, -0.001, 0.0272), e)
+            sgn, ang = -1.0, math.pi  # anvil turned 180 deg: legs flare outward and pin
+        # same push in both panels: down 0.12-1.35, clinched hold, arm lifts 1.75-2.45 and the
+        # finished staple stays on the anvil so the two bend shapes can be compared side by side.
+        p = press_curve(t, 0.12, 1.35, 1.75, 2.45)
+        theta = press_theta_from_p(p)
+        if t > 1.35:
+            set_mech(THETA_MAX, sgn, ang, follow_wire=False)
+            obj("hero_wire").location = (STAPLE_X, 0.0, CROWN_FINAL_Z)
+            obj("pivot").rotation_euler = (0.0, theta, 0.0)
+        else:
+            set_mech(theta, sgn, ang)
+        tgt = vlerp((0.048, -0.001, 0.0230), (0.051, -0.001, 0.0226), e)
         lens = 58.0
-        dist = s_for_cov(lens, 0.095, landscape=True)
-        pos = orbit(tgt, lerp(-20.0, 8.0, e), 12.0, dist)
+        dist = s_for_cov(lens, 0.074, landscape=True)
+        pos = orbit(tgt, lerp(10.0, -2.0, e), lerp(32.0, 29.0, e), dist)
         S["scene"].render.resolution_y = 960
-        set_camera(pos, tgt, lens, 18.0, (0.050, -0.002, 0.0255), shift_y=0.0)
+        # shift_y is in units of the larger (width) sensor extent: -0.13 lifts the anvil to
+        # ~38 % of each panel so the caption band (48-68 % of the lower panel) stays clear.
+        set_camera(pos, tgt, lens, 22.0, (0.050, -0.002, 0.0222), shift_y=-0.13)
 
     elif name == "6B":
-        # pull back to the settled desk hero: motes drift, anvil glints, clean caption band
+        # 41.0-45.0  pull back to the settled desk hero: motes drift, anvil glints, clean caption band
         set_vis(_vis("arm", "base", "anvil", "motes"))
         set_mech(0.0, 1.0, 0.0)
         for m in S["motes"]:
@@ -684,11 +722,11 @@ def apply_shot(name, frame, f0, f1, variant=None):
                                  b.y + 0.002 * math.cos(m["ph"] * 1.3 + t * 0.4 * m["sp"]),
                                  b.z + 0.008 * t * m["sp"])
         eo = ease_out(0.0, dur, t)
-        tgt = vlerp((0.052, -0.007, 0.0275), (0.045, -0.009, 0.0265), eo)
+        tgt = vlerp((0.020, -0.008, 0.0294), (0.016, -0.010, 0.0284), eo)
         lens = 56.0
-        dist = s_for_cov(lens, lerp(0.126, 0.164, eo))
-        pos = orbit(tgt, lerp(-46.0, -40.0, eo), lerp(15.0, 18.0, eo), dist)
-        set_camera(pos, tgt, lens, 5.0, (0.050, -0.008, 0.0265), shift_y=-0.05)
+        dist = s_for_cov(lens, lerp(0.214, 0.236, eo))
+        pos = orbit(tgt, lerp(-41.0, -35.0, eo), lerp(19.0, 22.0, eo), dist)
+        set_camera(pos, tgt, lens, 7.0, (0.010, -0.010, 0.0283), shift_y=-0.06)
 
     else:
         raise ValueError("unknown shot " + name)

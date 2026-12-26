@@ -1,7 +1,10 @@
 name: render
 
-# Private Cycles (CPU) render worker for the stapler film.
+# Cycles (CPU) render worker for the stapler film (ibraaaahiddi/stapler-render).
 # Triggered with `gh workflow run render.yml -R ibraaaahiddi/stapler-render -f ...`.
+# The frame spec is split into chunks of `chunk` frames; each chunk is one matrix job that
+# renders its frames with Blender 4.5.9 LTS (headless) and uploads them as artifact
+# `frames-<label>-<idx>` (7 day retention).  Up to 20 chunk jobs run in parallel.
 on:
   workflow_dispatch:
     inputs:
@@ -12,11 +15,11 @@ on:
       chunk:
         description: "Frames per job"
         required: false
-        default: "4"
+        default: "18"
       samples:
         description: "Cycles samples"
         required: false
-        default: "32"
+        default: "16"
       percent:
         description: "Resolution percentage of 1080x1920"
         required: false
@@ -29,14 +32,26 @@ on:
         description: "1 = OpenImageDenoise on, 0 = off"
         required: false
         default: "1"
+      adaptive:
+        description: "Adaptive sampling threshold (Cycles use_adaptive_sampling)"
+        required: false
+        default: "0.04"
+      min_samples:
+        description: "Adaptive sampling minimum samples"
+        required: false
+        default: "4"
+      bounces:
+        description: "max,diffuse,glossy,transmission,transparent bounces"
+        required: false
+        default: "4,2,2,0,0"
+      prefilter:
+        description: "OIDN prefilter (FAST / ACCURATE / NONE)"
+        required: false
+        default: "FAST"
       label:
         description: "Artifact label (short)"
         required: false
         default: "test"
-      skip_existing:
-        description: "1 = skip frames already present in the incoming artifact"
-        required: false
-        default: "0"
 
 permissions:
   contents: read
@@ -98,7 +113,7 @@ jobs:
           mkdir -p /opt/blender
           tar -xJf /tmp/blender.tar.xz -C /opt/blender --strip-components=1
           rm -f /tmp/blender.tar.xz
-          /opt/blender/blender --version | head -3
+          /opt/blender/blender --version | head -1
           echo "blender ready $(date -u +%FT%TZ)"
       - name: Render chunk
         env:
@@ -107,11 +122,25 @@ jobs:
           PERCENT: ${{ inputs.percent }}
           EXPOSURE: ${{ inputs.exposure }}
           DENOISE: ${{ inputs.denoise }}
+          ADAPTIVE: ${{ inputs.adaptive }}
+          MIN_SAMPLES: ${{ inputs.min_samples }}
+          BOUNCES: ${{ inputs.bounces }}
+          PREFILTER: ${{ inputs.prefilter }}
         run: |
           set -euo pipefail
+          IFS=',' read -r MAXB DIFFB GLOSSB TRANSB TRANSPB <<< "$BOUNCES"
+          export STAPLER_ADAPTIVE="$ADAPTIVE"
+          export STAPLER_MIN_SAMPLES="$MIN_SAMPLES"
+          export STAPLER_MAX_BOUNCES="$MAXB"
+          export STAPLER_DIFFUSE_BOUNCES="$DIFFB"
+          export STAPLER_GLOSSY_BOUNCES="$GLOSSB"
+          export STAPLER_TRANSMISSION_BOUNCES="$TRANSB"
+          export STAPLER_TRANSPARENT_BOUNCES="$TRANSPB"
+          export STAPLER_PREFILTER="$PREFILTER"
           mkdir -p out
           ARGS="--frames $FRAMES --percent $PERCENT --samples $SAMPLES --out-dir out --exposure $EXPOSURE --still-ext png"
           if [ "$DENOISE" != "1" ]; then ARGS="$ARGS --no-denoise"; fi
+          echo "render start $(date -u +%FT%TZ) frames=$FRAMES samples=$SAMPLES adaptive=$ADAPTIVE min=$MIN_SAMPLES bounces=$BOUNCES prefilter=$PREFILTER"
           /opt/blender/blender -b --python-exit-code 1 -P stapler/build_scene.py -- $ARGS
           echo "render done $(date -u +%FT%TZ)"
       - uses: actions/upload-artifact@v4

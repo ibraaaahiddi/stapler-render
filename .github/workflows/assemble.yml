@@ -1,0 +1,126 @@
+name: assemble
+
+# Cloud post-production for the stapler film (ibraaaahiddi/stapler-render).
+# Downloads the raw Cycles frame artifacts of a finished `render` run (inside GitHub's network),
+# burns in the caption overlay (stapler/compose_frames.py), muxes the soundtrack and encodes the
+# final H.264 master, then uploads `film-<label>` (mp4 + poster jpg + ffprobe json) for download.
+#
+#   gh workflow run assemble.yml -R ibraaaahiddi/stapler-render \
+#       -f render_run_id=<id> -f label=final -f crf=18 -f preset=slow
+on:
+  workflow_dispatch:
+    inputs:
+      render_run_id:
+        description: "Run id of the finished render workflow run"
+        required: true
+      label:
+        description: "Artifact label used by the render run (frames-<label>-*)"
+        required: false
+        default: "final"
+      crf:
+        description: "x264 CRF"
+        required: false
+        default: "18"
+      preset:
+        description: "x264 preset"
+        required: false
+        default: "slow"
+      quality:
+        description: "JPEG quality of composed frames"
+        required: false
+        default: "96"
+      poster_frame:
+        description: "Frame used for the poster JPEG"
+        required: false
+        default: "1340"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download rendered frame artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: frames-${{ inputs.label }}-*
+          path: raw
+          merge-multiple: true
+          run-id: ${{ inputs.render_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Inventory
+        run: |
+          echo "raw files: $(ls raw | wc -l)"
+          ls raw | head -3; ls raw | tail -3
+          du -sh raw
+          echo "6A panels: $(ls raw | grep -c '_6A_' || true)"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Pillow
+        run: python -m pip install --quiet pillow
+      - name: Compose frames with caption overlay
+        run: |
+          mkdir -p final out
+          python stapler/compose_frames.py --src raw --out final --quality "${{ inputs.quality }}" \
+            --script stapler/cloud/script.json --timing stapler/cloud/timing.json
+      - name: Encode master + poster
+        env:
+          CRF: ${{ inputs.crf }}
+          PRESET: ${{ inputs.preset }}
+          POSTER_FRAME: ${{ inputs.poster_frame }}
+          LABEL: ${{ inputs.label }}
+        run: |
+          set -euo pipefail
+          ffmpeg -version | head -1
+          NAME=why-staplers-have-two-settings
+          ffmpeg -hide_banner -y -framerate 30 -i final/frame_%05d.jpg -i stapler/cloud/soundtrack.mp3 \
+            -c:v libx264 -preset "$PRESET" -crf "$CRF" -profile:v high -level 4.2 -pix_fmt yuv420p \
+            -x264-params "keyint=60:min-keyint=30:bframes=3:ref=4" \
+            -color_primaries bt709 -color_trc bt709 -colorspace bt709 \
+            -c:a aac -b:a 256k -ar 48000 -ac 2 -movflags +faststart -t 45.0 \
+            "out/$NAME.mp4"
+          printf -v PF "frame_%05d.jpg" "$POSTER_FRAME"
+          cp "final/$PF" "out/$NAME-poster.jpg"
+          ffprobe -v error -show_entries format=duration,size,bit_rate:stream=index,codec_type,codec_name,profile,width,height,r_frame_rate,pix_fmt,nb_frames,sample_rate,channels,bit_rate -of json "out/$NAME.mp4" > out/ffprobe.json
+          cat out/ffprobe.json
+          ls -la out
+      - name: Sampling QA (mean luminance / saturation every 1.5 s)
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, subprocess, io
+          from PIL import Image
+          import statistics
+          name = "why-staplers-have-two-settings"
+          rows = []
+          for f in range(0, 1350, 45):
+              t = f / 30.0
+              png = subprocess.run(["ffmpeg", "-v", "error", "-ss", "%.3f" % t, "-i", "out/%s.mp4" % name,
+                                    "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True).stdout
+              im = Image.open(io.BytesIO(png)).convert("RGB").resize((270, 480))
+              px = list(im.getdata())
+              lum = [(0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0 for r, g, b in px]
+              mean = sum(lum) / len(lum)
+              near_black = sum(1 for v in lum if v < 0.04) / len(lum)
+              near_white = sum(1 for v in lum if v > 0.96) / len(lum)
+              sat = [(max(p) - min(p)) / max(1, max(p)) for p in px]
+              rows.append({"t": round(t, 2), "mean": round(mean, 3), "sat": round(sum(sat) / len(sat), 3),
+                           "near_black": round(near_black, 3), "near_white": round(near_white, 3)})
+          print("t      mean   sat    blk    wht")
+          for r in rows:
+              print("%5.1f  %.3f  %.3f  %.3f  %.3f" % (r["t"], r["mean"], r["sat"], r["near_black"], r["near_white"]))
+          print("overall mean=%.3f sat=%.3f" % (statistics.mean(r["mean"] for r in rows), statistics.mean(r["sat"] for r in rows)))
+          json.dump(rows, open("out/qa_samples.json", "w"), indent=1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: film-${{ inputs.label }}
+          path: out
+          if-no-files-found: error
+          retention-days: 14

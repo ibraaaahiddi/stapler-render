@@ -1,0 +1,412 @@
+{
+  "id": "why-staplers-have-two-settings",
+  "kicker": "Everyday engineering · explained",
+  "badge": "45-second 3D explainer",
+  "endCard": "The blade pushes.\nThe plate [decides].",
+  "duration": 45,
+  "standard": "ladder",
+  "story": {
+    "idea": "A stapler's blade only pushes the staple straight down; the little steel plate under the paper (the anvil) does the bending. Its face has two curved grooves, like tiny slides: each groove is a concave well with a rising ramp, so when a leg tip lands in it, the ramp rolls the leg over flat under the paper. In the normal setting the grooves curl both legs inward to lock the sheets; on most office staplers the anvil turns 180 degrees, reversing the ramps so the same push curls both legs outward into a temporary pin you can pull out.",
+    "spine": "Press a stapler: both staple legs fold flat under the paper. But the blade only pushes straight down → so what bends the legs? → a steel plate waits under the paper, like a tiny workbench → its face has two curved grooves, like tiny slides: each leg tip hits one and curls inward → TURN: but you'd think it's just a base; most turn 180 degrees like a coin, and the grooves reverse → now the same push bends both legs outward, like a pin through cloth, and you can pull it out → the top only pushes, and the plate decides: inward bends lock, outward bends pin → your stapler has two settings.",
+    "turn": "beat 4: 'But you'd think it's just a base. Most turn 180 degrees, like a coin. What happens? The grooves reverse.'",
+    "number": "180 degrees — the half-turn of the reversible anvil on common rotating office staplers (Wikipedia: 'If rotated 180° or slid to its second position'; UsefulBS: 'By rotating the anvil 180 degrees'). Not universal: some anvils slide sideways, US patent 1,956,174 uses a four-groove disc turned 90°, some staplers bend one leg in and one out, and fixed-anvil / flat-clinch staplers lack the second setting. The narration says 'Most turn 180 degrees.'",
+    "question": "Why do staplers bend staples two ways?",
+    "instinct": "Most people think the steel plate under the paper is just a flat base, so the blade above must be doing the bending. In fact the blade only pushes straight down; the plate's curved grooves do all the bending, and turning the plate reverses them so the same push bends the legs outward.",
+    "ending": "inward bends lock, outward bends pin — your stapler has two settings",
+    "loop": "hook 'something under the paper folds both legs' → payoff 'the top only pushes, and the plate decides… your stapler has two settings' → end card 'The blade pushes. The plate [decides].'",
+    "ledger": "Inside Machines, 'How Does a Stapler Fold the Staple?' (goinsidemachines.com/everyday/staple-clinch/, read 26 Dec 2026): a small metal plate under the paper (the anvil) has two clincher grooves; each is a concave well with a part that slopes upward; the drive blade pushes on the staple crown, the leg tips run into the grooves, and the curve turns each leg over flat; turning the anvil makes the legs curl outward for pinning; staples bent outward are easier to take out. US patent 1,956,174 (A. H. Maynard, 'Stapling machine', filed 28 Nov 1931, patented 24 Apr 1934): adjustable clincher-anvil with two sets of grooves; each groove has a concave bottom or well and an upward inclined portion or loft; one set bends both legs inward, the second set is reached by rotating the anvil ninety degrees. Wikipedia, 'Stapler' (read 26 Dec 2026): the anvil is a small metal plate that bends the staple ends, usually inward; on most modern staplers it rotates or slides for permanent stapling (legs toward the centre of the crossbar) or pinning (legs folded outward, more weakly secured but much easier to remove); 'If rotated 180° or slid to its second position' the anvil sets the sheer/temporary/straight setting; some simple modern staplers have a fixed anvil that lacks the sheer position; some staplers pin by bending one leg inward and one outward. Salco / Staple Headquarters, 'Why Do Staplers Have Two Settings?' (stapleheadquarters.com, read 26 Dec 2026): reversible anvil/strike plate has two types of grooves; normal staple/reflexive setting bends the legs inward for a firm hold; reversing the strike plate makes the legs splay outward for pinning, a temporary hold that is easier to remove and does less damage; the idea came from a seamstress's pin. UsefulBS, 'Why Can You Rotate the Metal Plate on a Stapler to Change How It Bends the Staple?' (read 26 Dec 2026): rotating the anvil 180 degrees selects between permanent clinching and temporary pinning; standard setting folds legs toward the centre, rotated setting splays them outward and the staple slides out by hand. Film pictures: 'a hammer' = the blade pushing straight down on the staple; 'a tiny workbench' = the steel anvil plate waiting under the paper; 'tiny slides' = the curved clincher grooves that roll each leg tip over; 'a coin' = the half-turn of the round anvil in its seat; 'a pin through cloth' = outward-bent legs holding like a temporary pin. Film simplification: the typical rotating office anvil is shown with two curved grooves that reverse; the 1934 patent instead uses four grooves (two sets) and a 90° turn, and some models slide or have fixed anvils — hence 'Most turn 180 degrees.'"
+  },
+  "palette": {
+    "bgTop": "#39424c",
+    "bgMid": "#7d8b94",
+    "bgLow": "#e3d2b0",
+    "horizon": "#ffe0ad",
+    "accent": "#ff9b3d",
+    "orb": "#fff6e4",
+    "wave": "#4b8fb8"
+  },
+  "audio": {
+    "voice": "en-US-GuyNeural",
+    "provider": "fish",
+    "voiceId": "2238393a217d405198c3a8e4023d1e5c",
+    "mix": "remake",
+    "mood": "curious",
+    "musicGain": 0.55
+  },
+  "topic": "Why do staplers bend staples two ways?",
+  "theme": "stapler",
+  "beats": [
+    {
+      "start": 0,
+      "end": 6.9,
+      "motif": "hook",
+      "headline": "Something under the paper [folds]",
+      "say": "When you press a stapler, a blade drives the staple down. But something under the paper folds both legs.",
+      "picture": "A chrome desk stapler on a sheet of paper, cutaway view: a hand presses the top, the blade drives a U-shaped staple down, and both leg tips punch through the paper. Under the page, the tips begin to kick sideways.",
+      "captions": [
+        "When you press",
+        "a stapler,",
+        "a blade drives",
+        "the staple down.",
+        "But something",
+        "under the paper",
+        "[folds] both legs."
+      ],
+      "capAt": [
+        [
+          0,
+          1.08
+        ],
+        [
+          1.08,
+          1.8
+        ],
+        [
+          1.8,
+          2.88
+        ],
+        [
+          2.88,
+          3.97
+        ],
+        [
+          3.97,
+          4.69
+        ],
+        [
+          4.69,
+          5.77
+        ],
+        [
+          5.77,
+          6.85
+        ]
+      ]
+    },
+    {
+      "start": 6.9,
+      "end": 12.1,
+      "motif": "blade",
+      "headline": "It only pushes [down]",
+      "say": "Watch the blade. It only pushes down, like a hammer. What bends the legs?",
+      "picture": "Close cutaway of the stapler head: the steel blade slides straight down like a hammer on a nail, flattening the staple crown onto the page. The leg tips below the paper are untouched and still straight.",
+      "analogy": "a hammer",
+      "captions": [
+        "Watch the",
+        "blade.",
+        "It only pushes",
+        "[down],",
+        "like a hammer.",
+        "What bends",
+        "the legs?"
+      ],
+      "capAt": [
+        [
+          6.9,
+          7.64
+        ],
+        [
+          7.64,
+          8
+        ],
+        [
+          8,
+          9.11
+        ],
+        [
+          9.11,
+          9.47
+        ],
+        [
+          9.47,
+          10.58
+        ],
+        [
+          10.58,
+          11.31
+        ],
+        [
+          11.31,
+          12.05
+        ]
+      ]
+    },
+    {
+      "start": 12.1,
+      "end": 18,
+      "motif": "anvil",
+      "headline": "A tiny workbench — the [anvil]",
+      "say": "Now look under the paper. A steel plate waits, like a tiny workbench. That's the anvil.",
+      "picture": "The camera drops below the paper: a small round steel plate sits set into the stapler base directly beneath the staple, waiting like a tiny workbench, its face catching the light.",
+      "analogy": "a tiny workbench",
+      "terms": [
+        "anvil"
+      ],
+      "captions": [
+        "Now look",
+        "under the paper.",
+        "A steel plate",
+        "waits, like",
+        "a tiny",
+        "[workbench].",
+        "That's the [anvil]."
+      ],
+      "capAt": [
+        [
+          12.1,
+          12.83
+        ],
+        [
+          12.83,
+          13.93
+        ],
+        [
+          13.93,
+          15.03
+        ],
+        [
+          15.03,
+          15.76
+        ],
+        [
+          15.76,
+          16.49
+        ],
+        [
+          16.49,
+          16.85
+        ],
+        [
+          16.85,
+          17.95
+        ]
+      ]
+    },
+    {
+      "start": 18,
+      "end": 24.2,
+      "motif": "grooves",
+      "headline": "Two curved grooves, like tiny [slides]",
+      "say": "Its face has two curved grooves, like tiny slides. Each leg tip hits one and curls inward.",
+      "picture": "Macro top view of the anvil's face: two curved grooves wait under the two leg tips, each groove a shallow well that rises like a playground slide. Both tips drop in, ride the curves and roll over flat toward the middle of the paper.",
+      "analogy": "tiny slides",
+      "captions": [
+        "Its face has",
+        "two curved",
+        "grooves,",
+        "like tiny",
+        "[slides].",
+        "Each leg tip",
+        "hits one and",
+        "curls [inward]."
+      ],
+      "capAt": [
+        [
+          18,
+          19.09
+        ],
+        [
+          19.09,
+          19.81
+        ],
+        [
+          19.81,
+          20.17
+        ],
+        [
+          20.17,
+          20.89
+        ],
+        [
+          20.89,
+          21.26
+        ],
+        [
+          21.26,
+          22.34
+        ],
+        [
+          22.34,
+          23.43
+        ],
+        [
+          23.43,
+          24.15
+        ]
+      ]
+    },
+    {
+      "start": 24.2,
+      "end": 31.1,
+      "motif": "turn",
+      "headline": "Turn it 180 degrees, like a [coin]",
+      "say": "But you'd think it's just a base. Most turn 180 degrees, like a coin. What happens? The grooves reverse.",
+      "picture": "A thumb spins the round anvil plate half around in its seat, like a coin spinning flat on a desk. The two curved grooves swap ends, so the rising ramps now point away from the middle, straight under the leg tips.",
+      "analogy": "a coin",
+      "captions": [
+        "But you'd think",
+        "it's just a base.",
+        "Most turn",
+        "[180] degrees,",
+        "like a [coin].",
+        "What happens?",
+        "The grooves",
+        "[reverse]."
+      ],
+      "capAt": [
+        [
+          24.2,
+          25.28
+        ],
+        [
+          25.28,
+          26.72
+        ],
+        [
+          26.72,
+          27.44
+        ],
+        [
+          27.44,
+          28.17
+        ],
+        [
+          28.17,
+          29.25
+        ],
+        [
+          29.25,
+          29.97
+        ],
+        [
+          29.97,
+          30.69
+        ],
+        [
+          30.69,
+          31.05
+        ]
+      ]
+    },
+    {
+      "start": 31.1,
+      "end": 37.7,
+      "motif": "pin",
+      "headline": "Outward — like a [pin]",
+      "say": "Now the same push bends both legs outward, like a pin through cloth. You can pull it out.",
+      "picture": "The same push again: the leg tips hit the reversed grooves and flare outward under the paper like the ends of a pin through cloth. A hand lifts the sheet and the staple slides free.",
+      "analogy": "a pin through cloth",
+      "captions": [
+        "Now the same push",
+        "bends both legs",
+        "[outward],",
+        "like a [pin]",
+        "through cloth.",
+        "You can pull",
+        "it [out]."
+      ],
+      "capAt": [
+        [
+          31.1,
+          32.56
+        ],
+        [
+          32.56,
+          33.65
+        ],
+        [
+          33.65,
+          34.01
+        ],
+        [
+          34.01,
+          35.1
+        ],
+        [
+          35.1,
+          35.83
+        ],
+        [
+          35.83,
+          36.92
+        ],
+        [
+          36.92,
+          37.65
+        ]
+      ]
+    },
+    {
+      "start": 37.7,
+      "end": 45,
+      "motif": "payoff",
+      "headline": "The plate [decides]",
+      "say": "So the top only pushes, and the plate decides: inward bends lock, outward bends pin. Your stapler has two settings.",
+      "picture": "Split view inside the stapler: the blade comes straight down on both sides, while below the paper the left anvil grooves curl the legs inward to clamp the sheets and the right, turned grooves flare them outward to pin. Pull back to the stapler on the desk, the round anvil visible in its base.",
+      "captions": [
+        "So the top",
+        "only [pushes],",
+        "and the plate",
+        "[decides]:",
+        "inward bends",
+        "[lock],",
+        "outward bends",
+        "[pin].",
+        "Your stapler has",
+        "two [settings]."
+      ],
+      "capAt": [
+        [
+          37.7,
+          38.79
+        ],
+        [
+          38.79,
+          39.51
+        ],
+        [
+          39.51,
+          40.6
+        ],
+        [
+          40.6,
+          40.96
+        ],
+        [
+          40.96,
+          41.69
+        ],
+        [
+          41.69,
+          42.05
+        ],
+        [
+          42.05,
+          42.78
+        ],
+        [
+          42.78,
+          43.14
+        ],
+        [
+          43.14,
+          44.22
+        ],
+        [
+          44.22,
+          44.95
+        ]
+      ]
+    }
+  ],
+  "review": {
+    "score": 100,
+    "warnings": [],
+    "zack": {
+      "pass": true,
+      "passed": 34,
+      "total": 34,
+      "failed": []
+    }
+  }
+}

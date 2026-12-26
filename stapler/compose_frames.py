@@ -259,10 +259,12 @@ def main(argv=None):
     ap.add_argument("--png", action="store_true")
     ap.add_argument("--no-captions", action="store_true")
     ap.add_argument("--show-state", action="store_true")
+    ap.add_argument("--script", default=SCRIPT_PATH, help="script JSON (captions + endCard)")
+    ap.add_argument("--timing", default=TIMING_PATH, help="timing.json from the audio build")
     args = ap.parse_args(argv)
 
     os.makedirs(args.out, exist_ok=True)
-    caps = Captions() if not args.no_captions else None
+    caps = Captions(args.script, args.timing) if not args.no_captions else None
     if args.only:
         frames = [int(x) for x in args.only.replace(" ", "").split(",") if x]
     else:

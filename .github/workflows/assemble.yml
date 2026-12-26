@@ -92,18 +92,20 @@ jobs:
           set -euo pipefail
           ffmpeg -version | head -1
           NAME=why-staplers-have-two-settings
-          VF=()
-          if [ -n "$GRADE" ]; then VF=(-vf "$GRADE"); fi
+          # JPEG frames decode as full-range yuvj420p (BT.601); convert to standard limited-range
+          # BT.709 yuv420p so the master is a plain H.264 High yuv420p file.
+          VF="format=rgb24,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"
+          if [ -n "$GRADE" ]; then VF="$GRADE,$VF"; fi
           ffmpeg -hide_banner -y -framerate 30 -i final/frame_%05d.jpg -i stapler/cloud/soundtrack.mp3 \
-            "${VF[@]}" \
+            -vf "$VF" \
             -c:v libx264 -preset "$PRESET" -crf "$CRF" -profile:v high -level 4.2 -pix_fmt yuv420p \
             -x264-params "keyint=60:min-keyint=30:bframes=3:ref=4" \
-            -color_primaries bt709 -color_trc bt709 -colorspace bt709 \
+            -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv \
             -c:a aac -b:a 256k -ar 48000 -ac 2 -movflags +faststart -t 45.0 \
             "out/$NAME.mp4"
           printf -v PF "frame_%05d.jpg" "$POSTER_FRAME"
           cp "final/$PF" "out/$NAME-poster.jpg"
-          ffprobe -v error -show_entries format=duration,size,bit_rate:stream=index,codec_type,codec_name,profile,width,height,r_frame_rate,pix_fmt,nb_frames,sample_rate,channels,bit_rate -of json "out/$NAME.mp4" > qa/ffprobe.json
+          ffprobe -v error -show_entries format=duration,size,bit_rate:stream=index,codec_type,codec_name,profile,width,height,r_frame_rate,pix_fmt,color_range,color_space,color_transfer,color_primaries,nb_frames,sample_rate,channels,bit_rate -of json "out/$NAME.mp4" > qa/ffprobe.json
           cat qa/ffprobe.json
           ls -la out
       - name: Sampling QA + contact sheets + keyframes
@@ -141,7 +143,7 @@ jobs:
           print("overall mean=%.3f sat=%.3f" % (statistics.mean(r["mean"] for r in rows), statistics.mean(r["sat"] for r in rows)))
           json.dump(rows, open("qa/qa_samples.json", "w"), indent=1)
           # contact sheet: 16 representative composed frames, 4 x 4
-          frames = [54, 105, 160, 244, 322, 406, 495, 582, 675, 775, 879, 979, 1078, 1124, 1180, 1290]
+          frames = [54, 105, 160, 244, 322, 406, 495, 582, 675, 775, 879, 979, 1078, 1124, 1215, 1290]
           tiles = []
           for f in frames:
               im = Image.open("final/frame_%05d.jpg" % f).convert("RGB").resize((270, 480), Image.LANCZOS)
@@ -153,12 +155,26 @@ jobs:
               sheet.paste(im, ((i % 4) * 272, (i // 4) * 482))
           sheet.save("qa/contact_sheet.jpg", quality=88)
           # keyframes 2 x 2 at 540 x 960
-          key = [54, 322, 582, 1290]
+          key = [54, 322, 1215, 1290]
           ks = Image.new("RGB", (1080, 1920), (15, 15, 15))
           for i, f in enumerate(key):
               im = Image.open("final/frame_%05d.jpg" % f).convert("RGB").resize((540, 960), Image.LANCZOS)
               ks.paste(im, ((i % 2) * 540, (i // 2) * 960))
           ks.save("qa/keyframes.jpg", quality=90)
+          # motion strips for the two action shots (6A press/release, 5B pull/hop/follow)
+          def strip(frs, cols, path):
+              ims = []
+              for f in frs:
+                  im = Image.open("final/frame_%05d.jpg" % f).convert("RGB").resize((270, 480), Image.LANCZOS)
+                  d = ImageDraw.Draw(im); d.rectangle([0, 0, 150, 13], fill=(0, 0, 0))
+                  d.text((3, 1), "f%04d t=%.2f" % (f, (f - 1131) / 30.0 if f >= 1131 and f < 1230 else (f - 1026) / 30.0), fill=(255, 255, 0))
+                  ims.append(im)
+              rows = (len(ims) + cols - 1) // cols
+              sh = Image.new("RGB", (cols * 272, rows * 482), (15, 15, 15))
+              for i, im in enumerate(ims): sh.paste(im, ((i % cols) * 272, (i // cols) * 482))
+              sh.save(path, quality=88)
+          strip([1135, 1155, 1170, 1185, 1195, 1205, 1215, 1228], 4, "qa/strip_6A.jpg")
+          strip([1030, 1050, 1065, 1080, 1095, 1105, 1115, 1128], 4, "qa/strip_5B.jpg")
           # a few 100% crops of the hero details
           def crop(f, box, path, scale=1):
               im = Image.open("final/frame_%05d.jpg" % f).convert("RGB")
@@ -167,8 +183,10 @@ jobs:
               if scale != 1: c = c.resize((c.width * scale, c.height * scale), Image.LANCZOS)
               c.save(path, quality=93)
           crop(582, (0.18, 0.28, 0.82, 0.66), "qa/crop_3A.jpg")
-          crop(1180, (0.22, 0.06, 0.78, 0.36), "qa/crop_6A_top.jpg")
-          crop(1180, (0.22, 0.56, 0.78, 0.86), "qa/crop_6A_bot.jpg")
+          crop(1215, (0.25, 0.05, 0.80, 0.36), "qa/crop_6A_top.jpg")
+          crop(1215, (0.25, 0.55, 0.80, 0.86), "qa/crop_6A_bot.jpg")
+          crop(1180, (0.25, 0.05, 0.80, 0.36), "qa/crop_6A_press_top.jpg")
+          crop(1180, (0.25, 0.55, 0.80, 0.86), "qa/crop_6A_press_bot.jpg")
           crop(1290, (0.08, 0.36, 0.78, 0.60), "qa/crop_6B.jpg")
           crop(322, (0.10, 0.30, 0.90, 0.62), "qa/crop_1B.jpg")
           for p in sorted(os.listdir("qa")): print(p, os.path.getsize("qa/" + p))
